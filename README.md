@@ -1,7 +1,8 @@
-# clox-docs
+# ghoLang docs
 
-Documentation site for [clox](../clox), a bytecode VM for the Lox language written in C
-(from *Crafting Interpreters*).
+Documentation site for [ghoLang](https://github.com/sarbagyag/ghoLang), a complete bytecode VM for the
+Lox language written in C, covering all of *Crafting Interpreters* part III (chapters 14 to 30):
+closures, garbage collection, classes, inheritance and NaN boxing.
 
 Plain HTML, CSS and JS. No build step, no dependencies.
 

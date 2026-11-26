@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>ghoLang Docs</title>
-<meta name="description" content="Documentation for ghoLang, a bytecode virtual machine for the Lox language written in C, following Crafting Interpreters." />
+<meta name="description" content="Documentation for ghoLang, a complete bytecode virtual machine for the Lox language written in C, following every chapter of Crafting Interpreters part III." />
 <meta name="theme-color" content="#2b4acb" />
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -36,7 +36,7 @@
   <section id="overview" data-group="Get started" data-title="Overview">
     <p class="eyebrow">ghoLang</p>
     <h1>A bytecode VM for Lox, in C.</h1>
-    <p class="lead">ghoLang compiles Lox source into compact bytecode in a single pass, then runs it on a stack-based virtual machine. It is the second half of <em>Crafting Interpreters</em> by Robert Nystrom, written in plain C99 with no dependencies.</p>
+    <p class="lead">ghoLang compiles Lox source into compact bytecode in a single pass, then runs it on a stack-based virtual machine with a tracing garbage collector. It is the complete second half of <em>Crafting Interpreters</em> by Robert Nystrom, chapters 14 to 30, written in plain C99 with no dependencies.</p>
     <div class="hero-actions">
       <a class="btn" href="#build">Build &amp; run</a>
       <a class="btn ghost" href="#pipeline">How it works</a>
@@ -44,9 +44,9 @@
 
     <div class="cards">
       <div class="card"><b>Single-pass compiler</b><span>A Pratt parser emits bytecode directly. There is no AST.</span></div>
-      <div class="card"><b>Stack VM</b><span>One <code>switch</code> loop over 29 opcodes, with call frames.</span></div>
-      <div class="card"><b>Closures</b><span>Captured variables live on the stack until they are closed over.</span></div>
-      <div class="card"><b>Small</b><span>About 3,000 lines of C in <code>src/</code>.</span></div>
+      <div class="card"><b>Stack VM</b><span>One <code>switch</code> loop over 37 opcodes, with call frames.</span></div>
+      <div class="card"><b>Closures &amp; classes</b><span>Upvalues, classes, methods, initializers and single inheritance.</span></div>
+      <div class="card"><b>Garbage collected</b><span>Tri-color mark-sweep with a self-adjusting heap threshold.</span></div>
     </div>
 
     <h3>What the language has</h3>
@@ -55,12 +55,15 @@
       <li>Global and local variables with block scope</li>
       <li><code>if</code> / <code>else</code>, <code>while</code>, <code>for</code>, <code>and</code> / <code>or</code></li>
       <li>First-class functions, recursion and closures</li>
+      <li>Classes with fields, methods, <code>this</code> and <code>init()</code> initializers</li>
+      <li>Single inheritance with <code>&lt;</code> and <code>super</code> calls</li>
+      <li>Automatic memory management with a mark-sweep garbage collector</li>
       <li>A native function, <code>clock()</code></li>
     </ul>
 
     <div class="callout note">
       <span class="t">Scope</span>
-      <p>This site documents the implementation through the closures chapter. Garbage collection, classes and inheritance are not in the code yet. See <a href="#status">Status</a>.</p>
+      <p>ghoLang implements every chapter of <em>Crafting Interpreters</em> part III, from chunks (ch. 14) to optimization (ch. 30). See <a href="#status">Status</a>.</p>
     </div>
   </section>
 
@@ -70,12 +73,12 @@
     <p>You need a C compiler and <code>make</code>. The <code>Makefile</code> uses <code>clang</code> with <code>-Wall -Wextra -std=c99</code>.</p>
     <pre data-lang="bash" data-title="shell">git clone https://github.com/sarbagyag/ghoLang.git
 cd ghoLang
-make            # builds ./ghoLang
-./ghoLang script.lox</pre>
+make            # builds ./gho
+./gho script.gho</pre>
     <p>If you don't have <code>clang</code>, override it: <code>make CC=gcc</code>. <code>make clean</code> removes the binary.</p>
 
     <h3>Your first program</h3>
-    <pre data-lang="lox" data-title="hello.lox">var greeting = "Hello";
+    <pre data-lang="lox" data-title="hello.gho">var greeting = "Hello";
 print greeting + ", ghoLang!";</pre>
 
     <div class="callout warn">
@@ -86,14 +89,23 @@ print greeting + ", ghoLang!";</pre>
 // #define DEBUG_TRACE_EXECUTION</pre>
   </section>
 
+  <section id="editor" data-group="Get started" data-title="Editor support">
+    <p class="eyebrow">Get started</p>
+    <h2>Editor support</h2>
+    <p>ghoLang source files use the <code>.gho</code> extension. The repo ships a VS Code extension in <code>vscode-gho/</code> with syntax highlighting, comment toggling, bracket matching and snippets.</p>
+    <pre data-lang="bash" data-title="shell"># from the ghoLang repo root
+ln -s "$(pwd)/vscode-gho" ~/.vscode/extensions/gholang</pre>
+    <p>Then run <em>Developer: Reload Window</em>. To build a <code>.vsix</code> instead, run <code>npx @vscode/vsce package</code> inside <code>vscode-gho/</code> and install it with <code>code --install-extension gholang-0.1.0.vsix</code>.</p>
+  </section>
+
   <section id="cli" data-group="Get started" data-title="CLI &amp; REPL">
     <p class="eyebrow">Get started</p>
     <h2>CLI &amp; REPL</h2>
     <div class="table-wrap"><table>
       <tr><th>Invocation</th><th>Behaviour</th></tr>
-      <tr><td><code>./ghoLang</code></td><td>Starts the REPL with a <code>&gt; </code> prompt. Press Ctrl-D to quit.</td></tr>
-      <tr><td><code>./ghoLang file.lox</code></td><td>Reads the whole file, then interprets it.</td></tr>
-      <tr><td><code>./ghoLang a b</code></td><td>Prints <code>Usage: ghoLang [path]</code> and exits 64.</td></tr>
+      <tr><td><code>./gho</code></td><td>Starts the REPL with a <code>&gt; </code> prompt. Press Ctrl-D to quit.</td></tr>
+      <tr><td><code>./gho file.gho</code></td><td>Reads the whole file, then interprets it.</td></tr>
+      <tr><td><code>./gho a b</code></td><td>Prints a usage message and exits 64.</td></tr>
     </table></div>
 
     <p>The REPL reads one line at a time (up to 1023 characters) and interprets each as its own script. Globals persist between lines because they live in the VM, but a statement can't span lines.</p>
@@ -115,7 +127,7 @@ print greeting + ", ghoLang!";</pre>
   <section id="values" data-group="Language" data-title="Values &amp; types">
     <p class="eyebrow">Language</p>
     <h2>Values &amp; types</h2>
-    <p>Lox is dynamically typed. Every value is one of four kinds:</p>
+    <p>Lox is dynamically typed. Every value is one of four primitive kinds, or a heap object (function, class, instance):</p>
     <div class="table-wrap"><table>
       <tr><th>Type</th><th>Literal</th><th>Notes</th></tr>
       <tr><td>Number</td><td><code>12</code>, <code>3.14</code></td><td>Always a 64-bit <code>double</code>. No leading <code>.</code> or trailing <code>.</code>, and no negative literals (<code>-1</code> is negation).</td></tr>
@@ -123,7 +135,15 @@ print greeting + ", ghoLang!";</pre>
       <tr><td>Nil</td><td><code>nil</code></td><td>The absence of a value. Uninitialised variables are <code>nil</code>.</td></tr>
       <tr><td>String</td><td><code>"text"</code></td><td>Double quotes only. No escape sequences. May span lines.</td></tr>
     </table></div>
-    <p>Functions are values too. They print as <code>&lt;fn name&gt;</code>, and the native <code>clock</code> prints as <code>&lt;native fn&gt;</code>.</p>
+    <p>Functions, classes and instances are values too:</p>
+    <div class="table-wrap"><table>
+      <tr><th>Value</th><th>Prints as</th></tr>
+      <tr><td>function or bound method</td><td><code>&lt;fn name&gt;</code></td></tr>
+      <tr><td>native function</td><td><code>&lt;native fn&gt;</code></td></tr>
+      <tr><td>top-level script</td><td><code>&lt;script&gt;</code></td></tr>
+      <tr><td>class</td><td><code>Name</code></td></tr>
+      <tr><td>instance</td><td><code>Name instance</code></td></tr>
+    </table></div>
 
     <h3>Truthiness</h3>
     <p>Only <code>nil</code> and <code>false</code> are falsey. Everything else is truthy, including <code>0</code> and <code>""</code>.</p>
@@ -135,7 +155,7 @@ print 10 / 5;     // 2
 print 1 / 0;      // inf</pre>
 
     <h3>Equality</h3>
-    <p><code>==</code> compares type first, so values of different types are never equal (<code>0 == false</code> is <code>false</code>). Strings compare equal when their contents match, because they are <a href="#objects">interned</a>.</p>
+    <p><code>==</code> compares type first, so values of different types are never equal (<code>0 == false</code> is <code>false</code>). Strings compare equal when their contents match, because they are <a href="#objects">interned</a>. Functions, classes and instances compare by identity.</p>
   </section>
 
   <section id="expressions" data-group="Language" data-title="Expressions">
@@ -151,7 +171,9 @@ print 1 / 0;      // inf</pre>
       <tr><td><code>&lt; &lt;= &gt; &gt;=</code></td><td>numbers</td><td>boolean</td></tr>
       <tr><td><code>== !=</code></td><td>any</td><td>boolean</td></tr>
       <tr><td><code>and</code> <code>or</code></td><td>any</td><td>one of the operands (short-circuit)</td></tr>
-      <tr><td><code>=</code></td><td>variable, expression</td><td>the assigned value</td></tr>
+      <tr><td><code>=</code></td><td>variable or field, expression</td><td>the assigned value</td></tr>
+      <tr><td><code>a.b</code></td><td>instance</td><td>field value, or a bound method</td></tr>
+      <tr><td><code>f(…)</code></td><td>function, class or bound method</td><td>call result (a new instance for a class)</td></tr>
     </table></div>
 
     <pre data-lang="lox">print "con" + "cat";        // concat
@@ -240,6 +262,94 @@ print c();   // 2</pre>
     <p>Here <code>count</code> captures <code>i</code>, which would normally vanish when <code>makeCounter</code> returns. ghoLang keeps it alive using <a href="#upvalues">upvalues</a>.</p>
   </section>
 
+  <section id="classes" data-group="Language" data-title="Classes &amp; instances">
+    <p class="eyebrow">Language</p>
+    <h2>Classes &amp; instances</h2>
+    <p>A class is declared with <code>class</code> and a body of methods. Calling the class like a function creates a new instance.</p>
+    <pre data-lang="lox">class Point {}
+
+var p = Point();
+print Point;     // Point
+print p;         // Point instance</pre>
+
+    <h3>Fields</h3>
+    <p>Instances are open: you can add a field just by assigning to it. Reading a field that was never set is a runtime error.</p>
+    <pre data-lang="lox">p.x = 3;
+p.y = 4;
+print p.x + p.y;   // 7
+print p.z;         // runtime error: Undefined property 'z'.</pre>
+    <p>Fields live in a per-instance <a href="#tables">hash table</a>. Only instances have fields: <code>"str".len</code> fails with <em>Only instances have properties.</em>, and assigning to one fails with <em>Only instances have fields.</em></p>
+  </section>
+
+  <section id="methods" data-group="Language" data-title="Methods &amp; initializers">
+    <p class="eyebrow">Language</p>
+    <h2>Methods &amp; initializers</h2>
+    <p>Methods are declared inside the class body without <code>fun</code>. Inside a method, <code>this</code> refers to the instance the method was accessed on.</p>
+    <pre data-lang="lox">class Counter {
+  init(start) {
+    this.count = start;
+  }
+  inc() {
+    this.count = this.count + 1;
+    return this;
+  }
+}
+
+var c = Counter(10);
+print c.inc().inc().count;   // 12</pre>
+
+    <h3>Initializers</h3>
+    <ul>
+      <li>A method named <code>init</code> runs automatically when the class is called. Arguments to the class call are passed to it, and the arity must match.</li>
+      <li>Without an <code>init</code>, a class takes no arguments: <code>Point(1)</code> fails with <em>Expected 0 arguments but got 1.</em></li>
+      <li>An initializer always returns <code>this</code>. A bare <code>return;</code> is allowed; <code>return value;</code> is a compile error (<em>Can't return a value from an initializer.</em>).</li>
+      <li>Calling <code>c.init()</code> directly re-runs it and returns the instance.</li>
+    </ul>
+
+    <h3>Bound methods</h3>
+    <p>Accessing a method without calling it gives a <em>bound method</em>: the method plus the instance it came from. It remembers <code>this</code> wherever it ends up.</p>
+    <pre data-lang="lox">var inc = c.inc;
+inc();
+print c.count;   // 13</pre>
+
+    <h3>Fields shadow methods</h3>
+    <p>A property lookup checks the instance's fields first, then its class's methods. So a field can hold a function and be called like a method:</p>
+    <pre data-lang="lox">fun hello() { print "hi"; }
+c.greet = hello;
+c.greet();       // hi</pre>
+    <p><code>this</code> outside a method is a compile error: <em>Can't use 'this' outside of a class.</em></p>
+  </section>
+
+  <section id="inheritance" data-group="Language" data-title="Inheritance &amp; super">
+    <p class="eyebrow">Language</p>
+    <h2>Inheritance &amp; super</h2>
+    <p>A class can inherit from one superclass with <code>&lt;</code>. Subclasses get every method of the superclass and can override them.</p>
+    <pre data-lang="lox">class Animal {
+  init(name) { this.name = name; }
+  speak() { return this.name + " makes a sound"; }
+}
+
+class Dog &lt; Animal {
+  speak() { return super.speak() + ", woof"; }
+}
+
+print Dog("Rex").speak();   // Rex makes a sound, woof</pre>
+    <ul>
+      <li><code>super.method</code> starts the method lookup at the superclass of the class where the method is <em>defined</em>, not the class of the instance.</li>
+      <li>Initializers are inherited like any other method. <code>Dog("Rex")</code> runs <code>Animal</code>'s <code>init</code>.</li>
+      <li>Methods are copied down into the subclass when it is declared (<em>copy-down inheritance</em>). Adding methods to the superclass later is not possible anyway, since classes are closed after their declaration.</li>
+    </ul>
+
+    <h3>Errors</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Message</th><th>Kind</th><th>Cause</th></tr>
+      <tr><td><code>A class can't inherit from itself.</code></td><td>compile</td><td><code>class A &lt; A {}</code></td></tr>
+      <tr><td><code>Superclass must be a class.</code></td><td>runtime</td><td><code>var x = 1; class B &lt; x {}</code></td></tr>
+      <tr><td><code>Can't use 'super' outside of a class.</code></td><td>compile</td><td><code>super</code> in a plain function</td></tr>
+      <tr><td><code>Can't use 'super' in a class with no superclass.</code></td><td>compile</td><td><code>super</code> in a base class</td></tr>
+    </table></div>
+  </section>
+
   <section id="natives" data-group="Language" data-title="Native functions">
     <p class="eyebrow">Language</p>
     <h2>Native functions</h2>
@@ -260,15 +370,21 @@ print clock() - start;</pre>
     <h2>Errors</h2>
     <h3>Compile errors</h3>
     <p>Printed to stderr as <code>[line N] Error at 'token': message</code>. After the first error the parser enters <em>panic mode</em> and skips tokens until a statement boundary, so you see one error per mistake rather than a cascade. The program is not run.</p>
-    <pre data-lang="shell" data-title="shell" data-nolabel>$ ./ghoLang bad.lox
+    <pre data-lang="shell" data-title="shell" data-nolabel>$ ./gho bad.gho
 [line 1] Error at '1': Expect variable name.
 $ echo $?
 65</pre>
     <div class="table-wrap"><table>
       <tr><th>Message</th><th>Cause</th></tr>
-      <tr><td><code>Expect expression.</code></td><td>A token that can't start an expression (this includes <code>class</code>, <code>this</code>, <code>super</code> and <code>.</code>, which are scanned but not parsed).</td></tr>
+      <tr><td><code>Expect expression.</code></td><td>A token that can't start an expression</td></tr>
       <tr><td><code>Invalid assignment target.</code></td><td><code>a + b = c;</code></td></tr>
       <tr><td><code>Can't return from top-level code.</code></td><td><code>return</code> outside a function</td></tr>
+      <tr><td><code>Can't return a value from an initializer.</code></td><td><code>return x;</code> inside <code>init</code></td></tr>
+      <tr><td><code>Can't use 'this' outside of a class.</code></td><td><code>this</code> in a plain function or at top level</td></tr>
+      <tr><td><code>Can't use 'super' outside of a class.</code></td><td><code>super</code> outside a method</td></tr>
+      <tr><td><code>Can't use 'super' in a class with no superclass.</code></td><td><code>super</code> in a class without <code>&lt;</code></td></tr>
+      <tr><td><code>A class can't inherit from itself.</code></td><td><code>class A &lt; A</code></td></tr>
+      <tr><td><code>Expect property name after '.'.</code></td><td><code>obj.</code> followed by a non-identifier</td></tr>
       <tr><td><code>Too many constants in one chunk</code></td><td>More than 256 constants in one function</td></tr>
       <tr><td><code>Too many local variables in function.</code></td><td>More than 256 locals</td></tr>
       <tr><td><code>Too many closure variables in function.</code></td><td>More than 256 upvalues</td></tr>
@@ -288,6 +404,11 @@ $ echo $?
       <tr><td><code>Operands must be two numbers or two strings.</code></td><td><code>+</code> on anything else</td></tr>
       <tr><td><code>Undefined variable 'x'.</code></td><td>Reading or assigning an undeclared global</td></tr>
       <tr><td><code>Can only call functions and classes.</code></td><td>Calling a non-callable value</td></tr>
+      <tr><td><code>Only instances have properties.</code></td><td>Reading <code>.x</code> on a non-instance</td></tr>
+      <tr><td><code>Only instances have fields.</code></td><td>Assigning <code>.x</code> on a non-instance</td></tr>
+      <tr><td><code>Only instances have methods.</code></td><td>Invoking <code>.m()</code> on a non-instance</td></tr>
+      <tr><td><code>Undefined property 'x'.</code></td><td>No field or method with that name</td></tr>
+      <tr><td><code>Superclass must be a class.</code></td><td>Inheriting from a non-class value</td></tr>
       <tr><td><code>Expected N arguments but got M.</code></td><td>Wrong argument count</td></tr>
       <tr><td><code>Stack overflow.</code></td><td>More than 64 nested calls</td></tr>
     </table></div>
@@ -344,7 +465,7 @@ $ echo $?
       <li>Keywords are recognised with a hand-written <em>trie</em> in <code>identifierType()</code>: switch on the first letter, then compare the rest with <code>memcmp</code>.</li>
       <li>Errors are returned as a <code>TOKEN_ERROR</code> whose <code>start</code> points at the message.</li>
     </ul>
-    <p>The language has 16 keywords: <code>and class else false for fun if nil or print return super this true var while</code>, though <code>class</code>, <code>super</code> and <code>this</code> don't do anything yet.</p>
+    <p>The language has 16 keywords: <code>and class else false for fun if nil or print return super this true var while</code>. Inheritance reuses the <code>&lt;</code> token rather than adding a keyword.</p>
   </section>
 
   <section id="compiler" data-group="Internals" data-title="Compiler">
@@ -365,7 +486,10 @@ ParseRule rules[] = {
     [TOKEN_LEFT_PAREN] = {grouping, call,   PREC_CALL},
     [TOKEN_MINUS]      = {unary,    binary, PREC_TERM},
     [TOKEN_PLUS]       = {NULL,     binary, PREC_TERM},
+    [TOKEN_DOT]        = {NULL,     dot,    PREC_CALL},
     [TOKEN_AND]        = {NULL,     and_,   PREC_AND},
+    [TOKEN_THIS]       = {this_,    NULL,   PREC_NONE},
+    [TOKEN_SUPER]      = {super_,   NULL,   PREC_NONE},
     // …
 };</pre>
     <p><code>parsePrecedence(p)</code> parses the prefix expression, then keeps consuming infix operators while their precedence is at least <code>p</code>. For left-associativity, <code>binary()</code> parses its right operand at <code>precedence + 1</code>.</p>
@@ -386,7 +510,11 @@ ParseRule rules[] = {
     <p>Control flow uses <em>backpatching</em>. <code>emitJump()</code> writes the opcode and a two-byte placeholder (<code>0xffff</code>) and returns its position. Once the target is known, <code>patchJump()</code> fills in the real distance. Backward jumps (<code>OP_LOOP</code>) already know their target, so <code>emitLoop()</code> computes the offset directly.</p>
 
     <h3>One compiler per function</h3>
-    <p>Each function being compiled gets a <code>Compiler</code> struct holding its locals, upvalues and scope depth. They form a linked list through <code>enclosing</code>, and the global <code>current</code> points to the innermost. Slot 0 of every function is reserved for the callee itself.</p>
+    <p>Each function being compiled gets a <code>Compiler</code> struct holding its locals, upvalues and scope depth. They form a linked list through <code>enclosing</code>, and the global <code>current</code> points to the innermost. Slot 0 of every function is reserved: it holds the callee in a plain function, and the receiver (named <code>this</code>) in a method or initializer. A <code>FunctionType</code> field (<code>TYPE_SCRIPT</code>, <code>TYPE_FUNCTION</code>, <code>TYPE_METHOD</code>, <code>TYPE_INITIALIZER</code>) tells the compiler which, and lets it emit <code>GET_LOCAL 0</code> instead of <code>NIL</code> for an initializer's implicit return.</p>
+
+    <h3>Class compilers</h3>
+    <p>A second linked list, <code>ClassCompiler</code>, tracks the class currently being compiled and whether it has a superclass. It is how the compiler rejects <code>this</code> and <code>super</code> outside a class, and <code>super</code> in a class with no superclass.</p>
+    <p>For a subclass, the compiler opens a new scope and declares a synthetic local named <code>super</code> holding the superclass. Methods that use <code>super</code> capture it as an ordinary <a href="#upvalues">upvalue</a>, so <code>super</code> needs no special runtime support beyond <code>OP_GET_SUPER</code> and <code>OP_SUPER_INVOKE</code>.</p>
   </section>
 
   <section id="chunks" data-group="Internals" data-title="Chunks &amp; bytecode">
@@ -423,7 +551,7 @@ ParseRule rules[] = {
   <section id="opcodes" data-group="Internals" data-title="Instruction set">
     <p class="eyebrow">Internals</p>
     <h2>Instruction set</h2>
-    <p>29 opcodes, each one byte. “Operand” bytes follow the opcode in the stream. Stack effects are shown as <code>before → after</code>.</p>
+    <p>37 opcodes, each one byte. “Operand” bytes follow the opcode in the stream. Stack effects are shown as <code>before → after</code>.</p>
     <div class="table-wrap"><table>
       <tr><th>Opcode</th><th>Operands</th><th>Effect</th></tr>
       <tr><td><code>OP_CONSTANT</code></td><td>1: constant index</td><td><code>→ value</code></td></tr>
@@ -435,6 +563,9 @@ ParseRule rules[] = {
       <tr><td><code>OP_DEFINE_GLOBAL</code></td><td>1: name constant</td><td>stores top of stack in globals, then pops it</td></tr>
       <tr><td><code>OP_SET_GLOBAL</code></td><td>1: name constant</td><td>assigns an existing global; errors if it doesn't exist</td></tr>
       <tr><td><code>OP_GET_UPVALUE</code> / <code>OP_SET_UPVALUE</code></td><td>1: upvalue index</td><td>read or write a captured variable</td></tr>
+      <tr><td><code>OP_GET_PROPERTY</code></td><td>1: name constant</td><td><code>instance → value</code>: field, or a bound method</td></tr>
+      <tr><td><code>OP_SET_PROPERTY</code></td><td>1: name constant</td><td><code>instance value → value</code></td></tr>
+      <tr><td><code>OP_GET_SUPER</code></td><td>1: name constant</td><td><code>this superclass → bound method</code></td></tr>
       <tr><td><code>OP_EQUAL</code></td><td>–</td><td><code>a b → a==b</code></td></tr>
       <tr><td><code>OP_GREATER</code> / <code>OP_LESS</code></td><td>–</td><td><code>a b → bool</code></td></tr>
       <tr><td><code>OP_ADD</code></td><td>–</td><td>number addition or string concatenation</td></tr>
@@ -446,9 +577,14 @@ ParseRule rules[] = {
       <tr><td><code>OP_JUMP_IF_FALSE</code></td><td>2: offset</td><td>jump if top is falsey. <em>Does not pop.</em></td></tr>
       <tr><td><code>OP_LOOP</code></td><td>2: offset</td><td>unconditional backward jump</td></tr>
       <tr><td><code>OP_CALL</code></td><td>1: arg count</td><td>calls the value below the arguments</td></tr>
+      <tr><td><code>OP_INVOKE</code></td><td>1: name constant, 1: arg count</td><td>fused <code>GET_PROPERTY</code> + <code>CALL</code> for <code>obj.m(…)</code></td></tr>
+      <tr><td><code>OP_SUPER_INVOKE</code></td><td>1: name constant, 1: arg count</td><td>fused <code>GET_SUPER</code> + <code>CALL</code> for <code>super.m(…)</code></td></tr>
       <tr><td><code>OP_CLOSURE</code></td><td>1: function constant, then 2 bytes per upvalue (<code>isLocal</code>, <code>index</code>)</td><td>wraps a function in a closure and pushes it</td></tr>
       <tr><td><code>OP_CLOSE_UPVALUE</code></td><td>–</td><td>moves a captured local off the stack, then pops it</td></tr>
       <tr><td><code>OP_RETURN</code></td><td>–</td><td>pops the result, closes upvalues, pops the frame, pushes the result</td></tr>
+      <tr><td><code>OP_CLASS</code></td><td>1: name constant</td><td><code>→ class</code> (empty, no methods yet)</td></tr>
+      <tr><td><code>OP_INHERIT</code></td><td>–</td><td><code>superclass subclass → superclass</code>: copies methods down</td></tr>
+      <tr><td><code>OP_METHOD</code></td><td>1: name constant</td><td><code>class closure → class</code>: adds the method</td></tr>
     </table></div>
     <p>Jump offsets are 16-bit and big-endian, relative to the byte after the operand.</p>
   </section>
@@ -465,8 +601,17 @@ ParseRule rules[] = {
     Value stack[STACK_MAX];         // 64 * 256
     Value *stackTop;                // one past the last value
     ObjUpvalue *openUpvalues;
+
+    size_t bytesAllocated;          // live heap size
+    size_t nextGC;                  // collect when we pass this
+
+    int grayCount;                  // GC worklist
+    int grayCapacity;
+    Obj **grayStack;
+
     Table globals;
     Table strings;                  // interned strings
+    ObjString *initString;          // "init", for fast lookup
     Obj *objects;                   // every allocated object
 } VM;</pre>
 
@@ -500,8 +645,18 @@ ParseRule rules[] = {
 } CallFrame;</pre>
     <p>The callee and its arguments are already on the stack when <code>OP_CALL</code> runs, so <code>slots</code> just points at the callee's slot. Locals are then addressed as <code>slots[n]</code>, which is why the compiler can resolve them to plain numbers. On <code>OP_RETURN</code> the stack is truncated back to <code>slots</code>, the result is pushed, and the previous frame resumes.</p>
 
-    <h3>Natives</h3>
-    <p><code>callValue()</code> dispatches on object type. Closures push a frame. Natives are called immediately, and their arguments and the callee are replaced by the result.</p>
+    <h3>Calling values</h3>
+    <p><code>callValue()</code> dispatches on object type:</p>
+    <div class="table-wrap"><table>
+      <tr><th>Callee</th><th>What happens</th></tr>
+      <tr><td>closure</td><td>pushes a new call frame</td></tr>
+      <tr><td>native</td><td>runs the C function immediately; the callee and arguments are replaced by the result</td></tr>
+      <tr><td>class</td><td>replaces the callee slot with a new instance, then calls <code>init</code> if the class has one (otherwise the arg count must be 0)</td></tr>
+      <tr><td>bound method</td><td>writes the receiver into slot 0, then calls the method's closure</td></tr>
+    </table></div>
+
+    <h3>Method invocation</h3>
+    <p>A call like <code>obj.method(a, b)</code> would naively compile to <code>GET_PROPERTY</code> (allocating a bound method) then <code>CALL</code>. The compiler spots the pattern and emits a single <code>OP_INVOKE</code> instead. <code>invoke()</code> first checks for a field with that name (which may hold a callable), and otherwise looks the method up in the class and calls it directly with the receiver already in slot 0. No <code>ObjBoundMethod</code> is created. <code>super.method(…)</code> gets the same treatment through <code>OP_SUPER_INVOKE</code>.</p>
   </section>
 
   <section id="objects" data-group="Internals" data-title="Values &amp; objects">
@@ -519,10 +674,10 @@ ParseRule rules[] = {
         Obj *obj;
     } as;
 } Value;</pre>
-    <p>Macros wrap it: <code>NUMBER_VAL(x)</code> builds a value, <code>IS_NUMBER(v)</code> checks the tag and <code>AS_NUMBER(v)</code> unwraps. Only use <code>AS_</code> after an <code>IS_</code> check.</p>
+    <p>Macros wrap it: <code>NUMBER_VAL(x)</code> builds a value, <code>IS_NUMBER(v)</code> checks the tag and <code>AS_NUMBER(v)</code> unwraps. Only use <code>AS_</code> after an <code>IS_</code> check. Because all code goes through these macros, the representation can be swapped for <a href="#optimization">NaN boxing</a> without touching anything else.</p>
 
     <h3>Heap objects</h3>
-    <p>Every object begins with an <code>Obj</code> header, so a pointer to any of them can be treated as an <code>Obj *</code> (struct inheritance in C). The header holds the type tag and a <code>next</code> pointer; all objects form a linked list from <code>vm.objects</code> so they can be freed at shutdown.</p>
+    <p>Every object begins with an <code>Obj</code> header, so a pointer to any of them can be treated as an <code>Obj *</code> (struct inheritance in C). The header holds the type tag, the GC's <code>isMarked</code> bit and a <code>next</code> pointer; all objects form a linked list from <code>vm.objects</code>, which the <a href="#gc">garbage collector</a> sweeps.</p>
     <div class="table-wrap"><table>
       <tr><th>Type</th><th>Struct</th><th>Holds</th></tr>
       <tr><td><code>OBJ_STRING</code></td><td><code>ObjString</code></td><td>length, <code>char *</code>, cached hash</td></tr>
@@ -530,6 +685,9 @@ ParseRule rules[] = {
       <tr><td><code>OBJ_CLOSURE</code></td><td><code>ObjClosure</code></td><td>function and array of <code>ObjUpvalue *</code></td></tr>
       <tr><td><code>OBJ_UPVALUE</code></td><td><code>ObjUpvalue</code></td><td>pointer to a captured variable, plus a slot for when it's closed</td></tr>
       <tr><td><code>OBJ_NATIVE</code></td><td><code>ObjNative</code></td><td>C function pointer</td></tr>
+      <tr><td><code>OBJ_CLASS</code></td><td><code>ObjClass</code></td><td>name and a <code>Table</code> of methods</td></tr>
+      <tr><td><code>OBJ_INSTANCE</code></td><td><code>ObjInstance</code></td><td>its class and a <code>Table</code> of fields</td></tr>
+      <tr><td><code>OBJ_BOUND_METHOD</code></td><td><code>ObjBoundMethod</code></td><td>receiver value and the method's closure</td></tr>
     </table></div>
 
     <h3 id="strings">String interning</h3>
@@ -542,16 +700,16 @@ ParseRule rules[] = {
 
     <div class="callout note">
       <span class="t">Memory</span>
-      <p>All allocation goes through <code>reallocate()</code> in <code>memory.c</code>. There's no garbage collector yet, so objects live until <code>freeVM()</code> calls <code>freeObjects()</code> at exit.</p>
+      <p>All allocation goes through <code>reallocate()</code> in <code>memory.c</code>, which tracks the heap size and triggers the <a href="#gc">garbage collector</a>. Anything still alive at exit is freed by <code>freeVM()</code>.</p>
     </div>
   </section>
 
   <section id="tables" data-group="Internals" data-title="Hash tables">
     <p class="eyebrow">Internals</p>
     <h2>Hash tables</h2>
-    <p><code>table.c</code> is an open-addressing hash map from <code>ObjString *</code> to <code>Value</code>. It backs both global variables and the string intern set.</p>
+    <p><code>table.c</code> is an open-addressing hash map from <code>ObjString *</code> to <code>Value</code>. It backs global variables, the string intern set, instance fields and class method tables.</p>
     <ul>
-      <li><b>Probing:</b> linear. The index is <code>hash % capacity</code>, advancing by one on collision.</li>
+      <li><b>Probing:</b> linear. The index is <code>hash &amp; (capacity - 1)</code>, advancing by one (wrapping with the same mask) on collision. Capacity is always a power of two, so the mask is equivalent to modulo but much cheaper. See <a href="#optimization">Optimization</a>.</li>
       <li><b>Load factor:</b> grows when it would exceed 0.75. Capacity starts at 8 and doubles.</li>
       <li><b>Deletion:</b> uses <em>tombstones</em> (a <code>NULL</code> key with a <code>true</code> value) so probe chains stay intact. Tombstones count toward the load factor.</li>
       <li><b>Keys compare by pointer</b> thanks to interning. <code>tableFindString()</code> is the one place that compares characters, and it's what implements the interning.</li>
@@ -563,6 +721,8 @@ ParseRule rules[] = {
       <tr><td><code>tableDelete</code></td><td>replace the entry with a tombstone</td></tr>
       <tr><td><code>tableAddAll</code></td><td>copy every entry from one table into another</td></tr>
       <tr><td><code>tableFindString</code></td><td>find an interned string by content and hash</td></tr>
+      <tr><td><code>markTable</code></td><td>GC: mark every key and value</td></tr>
+      <tr><td><code>tableRemoveWhite</code></td><td>GC: drop unmarked strings from the intern table</td></tr>
     </table></div>
     <p><code>OP_SET_GLOBAL</code> uses the return value of <code>tableSet</code> neatly: if it reports a <em>new</em> key, the variable didn't exist, so the entry is deleted again and a runtime error is raised.</p>
   </section>
@@ -602,16 +762,102 @@ ParseRule rules[] = {
     <p>When a captured local goes out of scope, the compiler emits <code>OP_CLOSE_UPVALUE</code> instead of <code>OP_POP</code> (and <code>OP_RETURN</code> closes everything in its frame). <code>closeUpvalues()</code> copies the value into the upvalue's own <code>closed</code> field and repoints <code>location</code> at it. From then on the variable lives on the heap, and the closure doesn't notice the move.</p>
   </section>
 
+  <section id="gc" data-group="Internals" data-title="Garbage collection">
+    <p class="eyebrow">Internals</p>
+    <h2>Garbage collection</h2>
+    <p>ghoLang reclaims memory automatically with a precise, stop-the-world <b>mark-sweep</b> collector using the <em>tri-color</em> abstraction. It lives in <code>memory.c</code>.</p>
+
+    <h3>When it runs</h3>
+    <p>Every allocation goes through <code>reallocate()</code>, which adds the size change to <code>vm.bytesAllocated</code>. When an allocation would push the heap past <code>vm.nextGC</code>, it calls <code>collectGarbage()</code>. After a collection the threshold is reset to the surviving heap size times <code>GC_HEAP_GROW_FACTOR</code> (2), so collections get rarer as the live heap grows. The first collection happens at 1 MB.</p>
+
+    <h3>Phases</h3>
+    <ol>
+      <li><b>Mark roots.</b> <code>markRoots()</code> marks everything the program can reach directly: the value stack, the closure of every call frame, the open upvalue list, the globals table, <code>vm.initString</code>, and the functions still being compiled (<code>markCompilerRoots()</code>, since the GC can run in the middle of compiling).</li>
+      <li><b>Trace.</b> Each marked object is pushed onto the <em>gray stack</em>. <code>traceReferences()</code> pops objects and <em>blackens</em> them by marking everything they point to.</li>
+      <li><b>Remove weak references.</b> <code>tableRemoveWhite()</code> deletes unmarked strings from the intern table, which holds its keys weakly.</li>
+      <li><b>Sweep.</b> <code>sweep()</code> walks <code>vm.objects</code>, frees every unmarked object, and clears the mark bit on the survivors for next time.</li>
+    </ol>
+
+    <h3>What each object references</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Object</th><th>Blackening marks</th></tr>
+      <tr><td><code>ObjClosure</code></td><td>its function and every upvalue</td></tr>
+      <tr><td><code>ObjFunction</code></td><td>its name and every constant in its chunk</td></tr>
+      <tr><td><code>ObjUpvalue</code></td><td>its <code>closed</code> value</td></tr>
+      <tr><td><code>ObjClass</code></td><td>its name and methods table</td></tr>
+      <tr><td><code>ObjInstance</code></td><td>its class and fields table</td></tr>
+      <tr><td><code>ObjBoundMethod</code></td><td>its receiver and method</td></tr>
+      <tr><td><code>ObjString</code>, <code>ObjNative</code></td><td>nothing</td></tr>
+    </table></div>
+    <p>The gray stack is allocated with plain <code>realloc</code>, not <code>reallocate()</code>, so growing it can never start a nested collection.</p>
+
+    <div class="callout warn">
+      <span class="t">Keeping values reachable</span>
+      <p>A freshly allocated object that isn't yet stored anywhere the GC can see may be freed by the next allocation. The VM guards against this by pushing temporaries onto the stack, e.g. <code>interpret()</code> pushes the function before wrapping it in a closure, and string concatenation peeks its operands instead of popping them until the result exists.</p>
+    </div>
+
+    <h3>Debug flags</h3>
+    <div class="table-wrap"><table>
+      <tr><th>Flag</th><th>Effect</th></tr>
+      <tr><td><code>DEBUG_STRESS_GC</code></td><td>Collect on <em>every</em> allocation. Slow, but exposes a missing root immediately.</td></tr>
+      <tr><td><code>DEBUG_LOG_GC</code></td><td>Log each allocation, mark, blacken and free, plus a summary per collection.</td></tr>
+    </table></div>
+    <pre data-lang="bytecode" data-title="DEBUG_LOG_GC">-- gc begin
+0x6000017c4000 mark &lt;fn makeCounter&gt;
+0x6000017c4000 blacken &lt;fn makeCounter&gt;
+0x6000017c8040 free type 3
+-- gc end
+   collected 1536 bytes (from 1049200 to 1047664) next at 2095328</pre>
+  </section>
+
+  <section id="optimization" data-group="Internals" data-title="Optimization">
+    <p class="eyebrow">Internals</p>
+    <h2>Optimization</h2>
+    <p>The last chapter of the book profiles the VM and applies two optimizations. ghoLang has both.</p>
+
+    <h3>Faster hash table indexing</h3>
+    <p>Profiling showed the modulo in <code>findEntry()</code> was a hot spot. Because table capacity is always a power of two, <code>hash % capacity</code> can be replaced by a bitwise AND:</p>
+    <pre data-lang="c" data-title="src/table.c">uint32_t index = key-&gt;hash &amp; (capacity - 1);
+// …
+index = (index + 1) &amp; (capacity - 1);</pre>
+
+    <h3>NaN boxing</h3>
+    <p>With <code>NAN_BOXING</code> defined in <code>common.h</code>, a <code>Value</code> shrinks from a 16-byte tagged union to a single <code>uint64_t</code>. Real numbers are stored as their IEEE 754 bits. Everything else hides inside the unused bit patterns of a <em>quiet NaN</em>:</p>
+    <div class="table-wrap"><table>
+      <tr><th>Value</th><th>Encoding</th></tr>
+      <tr><td>number</td><td>the <code>double</code>'s bits, unchanged</td></tr>
+      <tr><td><code>nil</code></td><td><code>QNAN | 1</code></td></tr>
+      <tr><td><code>false</code> / <code>true</code></td><td><code>QNAN | 2</code> / <code>QNAN | 3</code></td></tr>
+      <tr><td>object</td><td><code>SIGN_BIT | QNAN | pointer</code> (pointers fit in the low 48 bits)</td></tr>
+    </table></div>
+    <pre data-lang="c" data-title="src/value.h">#define SIGN_BIT ((uint64_t)0x8000000000000000)
+#define QNAN     ((uint64_t)0x7ffc000000000000)
+
+typedef uint64_t Value;
+
+#define IS_NUMBER(value) (((value) &amp; QNAN) != QNAN)
+#define IS_OBJ(value) \
+    (((value) &amp; (QNAN | SIGN_BIT)) == (QNAN | SIGN_BIT))</pre>
+    <p>Converting between <code>double</code> and <code>uint64_t</code> uses <code>memcpy</code>, which compilers turn into a plain register move. The halved value size makes the stack, constant arrays and hash tables more cache-friendly. Since every other file uses the <code>*_VAL</code> / <code>IS_*</code> / <code>AS_*</code> macros, switching representations is just a matter of toggling the flag and rebuilding.</p>
+    <div class="callout note">
+      <span class="t">Equality under NaN boxing</span>
+      <p><code>valuesEqual()</code> still special-cases numbers so that <code>NaN != NaN</code> holds, as IEEE 754 requires, instead of comparing raw bits.</p>
+    </div>
+  </section>
+
   <section id="debugging" data-group="Internals" data-title="Debugging">
     <p class="eyebrow">Internals</p>
     <h2>Debugging</h2>
-    <p>Two compile-time flags in <code>common.h</code> turn on the built-in tooling:</p>
+    <p>Compile-time flags in <code>common.h</code> turn on the built-in tooling:</p>
     <div class="table-wrap"><table>
       <tr><th>Flag</th><th>Effect</th></tr>
       <tr><td><code>DEBUG_PRINT_CODE</code></td><td>After each function is compiled (if there were no errors), print its disassembly.</td></tr>
       <tr><td><code>DEBUG_TRACE_EXECUTION</code></td><td>Before every instruction, print the stack contents and the disassembled instruction.</td></tr>
+      <tr><td><code>DEBUG_STRESS_GC</code></td><td>Run the garbage collector on every allocation.</td></tr>
+      <tr><td><code>DEBUG_LOG_GC</code></td><td>Trace the garbage collector's work.</td></tr>
+      <tr><td><code>NAN_BOXING</code></td><td>Use the compact NaN-boxed value representation.</td></tr>
     </table></div>
-    <p><code>debug.c</code> provides <code>disassembleChunk()</code> and <code>disassembleInstruction()</code>. There are three instruction shapes to print: <em>simple</em> (no operand), <em>constant</em> (index plus the value), and <em>byte</em> (raw operand), plus special handling for jumps (shows the target offset) and <code>OP_CLOSURE</code> (lists the captures).</p>
+    <p><code>debug.c</code> provides <code>disassembleChunk()</code> and <code>disassembleInstruction()</code>. There are three instruction shapes to print: <em>simple</em> (no operand), <em>constant</em> (index plus the value), and <em>byte</em> (raw operand), plus <em>invoke</em> (name constant and arg count), and special handling for jumps (shows the target offset) and <code>OP_CLOSURE</code> (lists the captures).</p>
     <p>To add an opcode, you touch four places: the enum in <code>chunk.h</code>, <code>run()</code> in <code>vm.c</code>, <code>disassembleInstruction()</code> in <code>debug.c</code>, and whichever compiler function emits it.</p>
   </section>
 
@@ -623,8 +869,11 @@ ParseRule rules[] = {
     <p>The grammar that the compiler actually accepts, in the notation of the book.</p>
     <pre data-lang="grammar" data-title="grammar">program     → declaration* EOF ;
 
-declaration → funDecl | varDecl | statement ;
-funDecl     → "fun" IDENTIFIER "(" parameters? ")" block ;
+declaration → classDecl | funDecl | varDecl | statement ;
+classDecl   → "class" IDENTIFIER ( "&lt;" IDENTIFIER )?
+              "{" function* "}" ;
+funDecl     → "fun" function ;
+function    → IDENTIFIER "(" parameters? ")" block ;
 parameters  → IDENTIFIER ( "," IDENTIFIER )* ;
 varDecl     → "var" IDENTIFIER ( "=" expression )? ";" ;
 
@@ -640,7 +889,7 @@ whileStmt   → "while" "(" expression ")" statement ;
 block       → "{" declaration* "}" ;
 
 expression  → assignment ;
-assignment  → IDENTIFIER "=" assignment | logic_or ;
+assignment  → ( call "." )? IDENTIFIER "=" assignment | logic_or ;
 logic_or    → logic_and ( "or" logic_and )* ;
 logic_and   → equality ( "and" equality )* ;
 equality    → comparison ( ( "!=" | "==" ) comparison )* ;
@@ -648,10 +897,11 @@ comparison  → term ( ( ">" | ">=" | "&lt;" | "&lt;=" ) term )* ;
 term        → factor ( ( "-" | "+" ) factor )* ;
 factor      → unary ( ( "/" | "*" ) unary )* ;
 unary       → ( "!" | "-" ) unary | call ;
-call        → primary ( "(" arguments? ")" )* ;
+call        → primary ( "(" arguments? ")" | "." IDENTIFIER )* ;
 arguments   → expression ( "," expression )* ;
-primary     → "true" | "false" | "nil" | NUMBER | STRING
-            | IDENTIFIER | "(" expression ")" ;</pre>
+primary     → "true" | "false" | "nil" | "this"
+            | NUMBER | STRING | IDENTIFIER | "(" expression ")"
+            | "super" "." IDENTIFIER ;</pre>
   </section>
 
   <section id="precedence" data-group="Reference" data-title="Precedence">
@@ -668,7 +918,7 @@ primary     → "true" | "false" | "nil" | NUMBER | STRING
       <tr><td>6</td><td><code>PREC_TERM</code></td><td><code>+ -</code></td></tr>
       <tr><td>7</td><td><code>PREC_FACTOR</code></td><td><code>* /</code></td></tr>
       <tr><td>8</td><td><code>PREC_UNARY</code></td><td><code>! -</code> (prefix)</td></tr>
-      <tr><td>9</td><td><code>PREC_CALL</code></td><td><code>()</code></td></tr>
+      <tr><td>9</td><td><code>PREC_CALL</code></td><td><code>()</code> <code>.</code></td></tr>
     </table></div>
   </section>
 
@@ -684,6 +934,8 @@ primary     → "true" | "false" | "nil" | NUMBER | STRING
       <tr><td>Parameters / arguments</td><td>255</td><td>1-byte arg count</td></tr>
       <tr><td>Jump distance</td><td>65,535 bytes</td><td>2-byte offset</td></tr>
       <tr><td>Call depth</td><td>64 frames</td><td><code>FRAMES_MAX</code></td></tr>
+      <tr><td>Methods, fields per class / instance</td><td>no fixed limit</td><td>hash table grows as needed</td></tr>
+      <tr><td>First GC threshold</td><td>1 MB</td><td><code>vm.nextGC</code>, then &times; <code>GC_HEAP_GROW_FACTOR</code></td></tr>
       <tr><td>Value stack</td><td>16,384 slots</td><td><code>STACK_MAX</code> = <code>FRAMES_MAX * 256</code></td></tr>
       <tr><td>REPL line length</td><td>1,023 characters</td><td>fixed buffer in <code>main.c</code></td></tr>
     </table></div>
@@ -695,23 +947,24 @@ primary     → "true" | "false" | "nil" | NUMBER | STRING
     <div class="table-wrap"><table>
       <tr><th>File</th><th>Role</th></tr>
       <tr><td><code>main.c</code></td><td>REPL, file reading, exit codes</td></tr>
-      <tr><td><code>common.h</code></td><td>shared includes, debug flags, <code>UINT8_COUNT</code></td></tr>
+      <tr><td><code>common.h</code></td><td>shared includes, debug and GC flags, <code>NAN_BOXING</code>, <code>UINT8_COUNT</code></td></tr>
       <tr><td><code>scanner.c/.h</code></td><td>on-demand tokenizer</td></tr>
-      <tr><td><code>compiler.c/.h</code></td><td>Pratt parser and bytecode emitter, scopes, upvalue resolution</td></tr>
+      <tr><td><code>compiler.c/.h</code></td><td>Pratt parser and bytecode emitter, scopes, upvalue resolution, classes, GC compiler roots</td></tr>
       <tr><td><code>chunk.c/.h</code></td><td>opcode enum, bytecode and line arrays, constants</td></tr>
-      <tr><td><code>vm.c/.h</code></td><td>stack, call frames, run loop, natives, upvalue capture</td></tr>
-      <tr><td><code>value.c/.h</code></td><td>tagged-union values, <code>ValueArray</code>, equality, printing</td></tr>
-      <tr><td><code>object.c/.h</code></td><td>heap objects, string interning and hashing</td></tr>
-      <tr><td><code>table.c/.h</code></td><td>open-addressing hash table</td></tr>
-      <tr><td><code>memory.c/.h</code></td><td><code>reallocate()</code> and the allocation macros</td></tr>
+      <tr><td><code>vm.c/.h</code></td><td>stack, call frames, run loop, natives, upvalue capture, classes and method invocation</td></tr>
+      <tr><td><code>value.c/.h</code></td><td>tagged-union or NaN-boxed values, <code>ValueArray</code>, equality, printing</td></tr>
+      <tr><td><code>object.c/.h</code></td><td>heap objects (strings, functions, closures, upvalues, natives, classes, instances, bound methods), string interning</td></tr>
+      <tr><td><code>table.c/.h</code></td><td>open-addressing hash table, GC marking and weak-string removal</td></tr>
+      <tr><td><code>memory.c/.h</code></td><td><code>reallocate()</code>, allocation macros and the mark-sweep garbage collector</td></tr>
       <tr><td><code>debug.c/.h</code></td><td>disassembler</td></tr>
+      <tr><td><code>vscode-gho/</code></td><td>VS Code extension for <code>.gho</code> files</td></tr>
     </table></div>
   </section>
 
   <section id="status" data-group="Reference" data-title="Status">
     <p class="eyebrow">Reference</p>
     <h2>Status</h2>
-    <p>ghoLang follows <em>Crafting Interpreters</em> part III. Implemented so far:</p>
+    <p>ghoLang implements <em>Crafting Interpreters</em> part III end to end:</p>
     <div class="table-wrap"><table>
       <tr><th>Chapter</th><th>Topic</th><th></th></tr>
       <tr><td>14–15</td><td>Chunks, constants, the VM and its stack</td><td>✅</td></tr>
@@ -722,11 +975,13 @@ primary     → "true" | "false" | "nil" | NUMBER | STRING
       <tr><td>23</td><td>Jumping back and forth (control flow)</td><td>✅</td></tr>
       <tr><td>24</td><td>Calls and functions</td><td>✅</td></tr>
       <tr><td>25</td><td>Closures</td><td>✅</td></tr>
-      <tr><td>26</td><td>Garbage collection</td><td>not yet</td></tr>
-      <tr><td>27–29</td><td>Classes, methods and inheritance</td><td>not yet</td></tr>
-      <tr><td>30</td><td>Optimization</td><td>not yet</td></tr>
+      <tr><td>26</td><td>Garbage collection</td><td>✅</td></tr>
+      <tr><td>27</td><td>Classes and instances</td><td>✅</td></tr>
+      <tr><td>28</td><td>Methods and initializers</td><td>✅</td></tr>
+      <tr><td>29</td><td>Superclasses</td><td>✅</td></tr>
+      <tr><td>30</td><td>Optimization</td><td>✅</td></tr>
     </table></div>
-    <p>The scanner already recognises <code>class</code>, <code>this</code>, <code>super</code> and <code>.</code>, but the compiler has no rules for them.</p>
+    <p>Beyond the book, ghoLang renames the binary to <code>gho</code>, uses the <code>.gho</code> file extension and ships a <a href="#editor">VS Code extension</a>.</p>
   </section>
 
   </div>
